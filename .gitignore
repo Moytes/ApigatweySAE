@@ -1,0 +1,28 @@
+# Build artifacts
+bin/
+obj/
+
+# IDE
+.vs/
+.vscode/
+*.user
+*.suo
+*.sln.docstates
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Sensitive - contains internal microservice URLs & routes
+appsettings.json
+
+# Local development overrides (may contain secrets)
+appsettings.Development.json
+
+# Environment files
+.env
+.env.*
+
+# Secrets
+**/secrets.json
+*secret*
