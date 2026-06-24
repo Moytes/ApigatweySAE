@@ -1,8 +1,55 @@
 using Apigatwey.Middleware;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// ====================================================================
+// SECURITY (JWT Authentication & Authorization)
+// ====================================================================
+var jwtSecretKey = builder.Configuration["Jwt:SecretKey"]
+    ?? throw new InvalidOperationException("Jwt:SecretKey not configured.");
+var keyBytes = Encoding.UTF8.GetBytes(jwtSecretKey);
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.RequireHttpsMetadata = false; // Ajustar en prod
+        options.SaveToken = true;
+        
+        // El front-end podría enviar el JWT en una cookie ("jwt") o como Bearer header.
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                if (context.Request.Cookies.ContainsKey("jwt"))
+                {
+                    context.Token = context.Request.Cookies["jwt"];
+                }
+                return Task.CompletedTask;
+            }
+        };
+
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(keyBytes),
+            ValidateIssuer = true,
+            ValidIssuer = builder.Configuration["Jwt:Issuer"],
+            ValidateAudience = true,
+            ValidAudience = builder.Configuration["Jwt:Audience"],
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.Zero
+        };
+    });
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("RequireJwt", policy => policy.RequireAuthenticatedUser());
+});
 
 // ====================================================================
 // REVERSE PROXY (YARP)
@@ -17,6 +64,7 @@ builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     
+    // Global limiter (fallback)
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
             partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
@@ -27,6 +75,15 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
                 Window = TimeSpan.FromMinutes(1)
             }));
+
+    // Specific Policy assigned in appsettings.json
+    options.AddFixedWindowLimiter("fixed", limiterOptions =>
+    {
+        limiterOptions.AutoReplenishment = true;
+        limiterOptions.PermitLimit = 100;
+        limiterOptions.QueueLimit = 0;
+        limiterOptions.Window = TimeSpan.FromMinutes(1);
+    });
 });
 
 // ====================================================================
@@ -53,7 +110,11 @@ app.UseMiddleware<GatewayResponseMiddleware>();
 
 app.UseCors("AllowAngularDev");
 
+// Rate limiting va antes del routing final pero YARP lo maneja por endpoint
 app.UseRateLimiter();
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Mapear rutas del Reverse Proxy
 app.MapReverseProxy();
