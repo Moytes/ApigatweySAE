@@ -7,6 +7,9 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Permitir uploads de material (multipart) de hasta 200 MB; el default de Kestrel es 30 MB
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 209_715_200);
+
 // ====================================================================
 // SECURITY (JWT Authentication & Authorization)
 // ====================================================================
