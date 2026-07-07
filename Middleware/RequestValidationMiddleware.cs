@@ -15,8 +15,11 @@ public class RequestValidationMiddleware
 
     public async Task InvokeAsync(HttpContext context)
     {
-        // Solo validamos métodos de escritura que usualmente llevan Body
-        if (context.Request.Method == HttpMethods.Post || context.Request.Method == HttpMethods.Put)
+        // Solo validamos métodos de escritura que usualmente llevan Body.
+        // Los uploads multipart (archivos) no son JSON y no deben bufferizarse aquí.
+        var isMultipart = context.Request.ContentType?.Contains("multipart/form-data", StringComparison.OrdinalIgnoreCase) == true;
+
+        if (!isMultipart && (context.Request.Method == HttpMethods.Post || context.Request.Method == HttpMethods.Put))
         {
             context.Request.EnableBuffering();
 
