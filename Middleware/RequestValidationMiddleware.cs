@@ -18,8 +18,11 @@ public class RequestValidationMiddleware
         // Solo validamos métodos de escritura que usualmente llevan Body.
         // Los uploads multipart (archivos) no son JSON y no deben bufferizarse aquí.
         var isMultipart = context.Request.ContentType?.Contains("multipart/form-data", StringComparison.OrdinalIgnoreCase) == true;
+        // El hub de SignalR del chat negocia con un POST vacío y, sin WebSockets, usa
+        // long polling con cuerpos que no son JSON; se reenvía tal cual al core.
+        var isSignalR = context.Request.Path.StartsWithSegments("/api/chat/hub");
 
-        if (!isMultipart && (context.Request.Method == HttpMethods.Post || context.Request.Method == HttpMethods.Put))
+        if (!isMultipart && !isSignalR && (context.Request.Method == HttpMethods.Post || context.Request.Method == HttpMethods.Put))
         {
             context.Request.EnableBuffering();
 
