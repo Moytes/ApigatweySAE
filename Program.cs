@@ -57,6 +57,24 @@ builder.Services.AddAuthorization(options =>
 // ====================================================================
 // REVERSE PROXY (YARP)
 // ====================================================================
+// La ruta incluye REST, negociación de SignalR y WebSockets. La autorización
+// reside en el controlador y el hub, que aceptan Bearer y access_token.
+var chatRoute = builder.Configuration.GetSection("ReverseProxy:Routes:saev3-chat");
+chatRoute["ClusterId"] ??= "saev3-cluster";
+chatRoute["Match:Path"] ??= "/api/chat/{**catch-all}";
+chatRoute["RateLimiterPolicy"] ??= "fixed";
+
+foreach (var (name, path) in new[] {
+    ("saev3-notificaciones", "/api/notificaciones/{**catch-all}"),
+    ("saev3-retroalimentaciones", "/api/retroalimentaciones/{**catch-all}")
+})
+{
+    var route = builder.Configuration.GetSection($"ReverseProxy:Routes:{name}");
+    route["ClusterId"] ??= "saev3-cluster";
+    route["Match:Path"] ??= path;
+    route["RateLimiterPolicy"] ??= "fixed";
+}
+
 builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
 

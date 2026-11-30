@@ -20,7 +20,8 @@ public class RequestValidationMiddleware
         var isMultipart = context.Request.ContentType?.Contains("multipart/form-data", StringComparison.OrdinalIgnoreCase) == true;
         // El hub de SignalR del chat negocia con un POST vacío y, sin WebSockets, usa
         // long polling con cuerpos que no son JSON; se reenvía tal cual al core.
-        var isSignalR = context.Request.Path.StartsWithSegments("/api/chat/hub");
+        var isSignalR = context.Request.Path.StartsWithSegments("/api/chat/hub")
+            || context.Request.Path.StartsWithSegments("/api/notificaciones/hub");
 
         if (!isMultipart && !isSignalR && (context.Request.Method == HttpMethods.Post || context.Request.Method == HttpMethods.Put))
         {
